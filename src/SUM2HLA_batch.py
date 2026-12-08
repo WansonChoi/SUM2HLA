@@ -11,7 +11,7 @@ from shutil import which
 import src.INPUT_prepr as INPUT_prepr
 from src.INPUT_LDmatrix import INPUT_LDmatrix
 from src.INPUT_GWAS_summary import INPUT_GWAS_summary
-import src.SUM2HLA_PostCalc_Cov as mod_PostCal_Cov
+import src.SUM2HLA_PostCalc_Cov_v2 as mod_PostCal_Cov  # v2: rank-1 optimized (2026-04-09)
 import src.SWCA as SWCA
 
 import logging
@@ -25,7 +25,8 @@ class SUM2HLA_batch(): # a single run (batch) of SUM2HLA.
                  _f_run_SWCR=True, _N_max_iter=3, _r2_pred=0.6, 
                  _ncp=5.2,
                  _out_json=None, _bfile_ToClump=None, _f_do_clump=True, # Utility arguments for testing.
-                 _plink=which("plink"), _gcta=None
+                 _plink=which("plink"), _gcta=None,
+                 _f_include_HLAh=False,
     ):
 
         ##### INPUT
@@ -85,7 +86,10 @@ class SUM2HLA_batch(): # a single run (batch) of SUM2HLA.
 
         ## Types of markers to calculate PP.
         # self.l_type = ('whole', 'SNP', 'HLAtype', 'HLA', 'AA', 'intraSNP', 'AA+HLA')
-        self.l_type = ('AA+HLA',)
+        ## Default output = 3 classical groups. `--include-HLAh` adds the HLA-haplotype
+        ## (HLAh) groups so that HLAh markers enter the APP computation/output.
+        self.l_type = ('AA+HLA', 'HLA', 'AA', 'HLAh', 'HLA+HLAh', 'AA+HLA+HLAh') \
+            if _f_include_HLAh else ('AA+HLA', 'HLA', 'AA')
 
 
         ### SWCR
@@ -204,21 +208,36 @@ class SUM2HLA_batch(): # a single run (batch) of SUM2HLA.
         
         ##### Postprocessing
         print("\n\n==========[2]: postprocessing and export")
+
+        # Load bim for A1/A2 lookup
+        df_bim = pd.read_csv(self.fpath_LD_SNP_HLA + ".bim", sep=r'\s+', header=None,
+                             names=['CHR', 'SNP', 'CM', 'BP', 'A1', 'A2'], dtype=str)
+        d_A1 = df_bim.set_index('SNP')['A1']
+        d_A2 = df_bim.set_index('SNP')['A2']
+
         for _N_causal in range(1, self.N_causal + 1):
-            
+
             df_PP = pd.DataFrame({
                 "SNP": self.LDmatrix.df_LD.columns,
                 "LL+Lprior": self.OUT_PIP[_N_causal]
             })
 
             # df_PP.to_csv(self.out_prefix + ".before_postprepr.txt", sep='\t', header=True, index=False, na_rep="NA")
-    
+
             self.OUT_PIP_PP[_N_causal] = \
                 mod_PostCal_Cov.postprepr_LL(df_PP, _l_type=self.l_type) # 여기서 return되는건 DataFrame의 dictionary임.
 
             for _type, _df_PP in self.OUT_PIP_PP[_N_causal].items():
 
-                out_temp = self.out_prefix + ".{}.PP".format(_type)
+                if _df_PP is None:  # absent marker-type group (e.g. HLAh on a panel w/o HLAh markers)
+                    continue
+
+                _df_PP = _df_PP.copy()
+                pp_loc = _df_PP.columns.get_loc('APP')
+                _df_PP.insert(pp_loc, 'A2', _df_PP['SNP'].map(d_A2))
+                _df_PP.insert(pp_loc, 'A1', _df_PP['SNP'].map(d_A1))
+
+                out_temp = self.out_prefix + ".{}.APP".format(_type)
                 _df_PP.to_csv(out_temp, sep='\t', header=True, index=False, na_rep="NA")
 
                 ## `_df_PP`를 fwrite했으면 그냥 file path를 저장.

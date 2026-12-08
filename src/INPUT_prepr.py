@@ -411,8 +411,49 @@ def prepare_inputs(_fPath_ss_matched:str, _fPath_clumped:str, _d_fPath_LDcurated
     
     
     
+########## pure-Python summary-based clumper (DEFAULT; genotype-free) ##########
+## Replicates PLINK 1.9 `--clump` from summary stats + a precomputed EM/haplotype
+## r^2 matrix (algorithm: src/clump_from_ss.py, built by src/em_r2.py). This is the
+## DEFAULT clumping backend (no genotype/PLINK binary needed). Set SUM2HLA_USE_PLINK
+## to fall back to the legacy PLINK genotype-based `--clump`.
+##   SUM2HLA_USE_PLINK      : force the legacy PLINK genotype path when set (non-empty).
+##   SUM2HLA_PY_CLUMP_NPY   : path to the panel-wide EM r^2 .npy. Default derived from
+##                            the --ref prefix: "<ref>.EM_haplotype_r2.npy".
+def _run_PY_clump(_fpath_ToClump, _fpath_LD_SNP_HLA, _out_prefix):
+
+    ## EM/haplotype r^2 matrix (row/col order == the reference .bim order).
+    PANEL_NPY = os.environ.get(
+        "SUM2HLA_PY_CLUMP_NPY",
+        _fpath_LD_SNP_HLA + ".EM_haplotype_r2.npy")
+
+    from src.clump_from_ss import clump, write_clumped
+
+    ## panel order (== row/col order of the EM r^2 matrix) from the .bim
+    df_bim = pd.read_csv(
+        _fpath_LD_SNP_HLA + ".bim", sep='\t', header=None,
+        names=['CHR', 'SNP', 'GD', 'BP', 'A1', 'A2'])
+    panel_snps = df_bim['SNP'].tolist()
+    snp2gi = {s: i for i, s in enumerate(panel_snps)}
+
+    ## subset the panel EM r^2 matrix to the ToClump SNPs, IN PANEL ORDER
+    Rfull = np.load(PANEL_NPY, mmap_mode='r')
+    tc = pd.read_csv(_fpath_ToClump, sep='\t').dropna(subset=['P']).reset_index(drop=True)
+    need = set(tc['SNP'])
+    keep_idx = [snp2gi[s] for s in panel_snps if s in need]   # panel order
+    snps = [panel_snps[i] for i in keep_idx]
+    R2 = np.asarray(Rfull[np.ix_(keep_idx, keep_idx)])
+    p_map = dict(zip(tc['SNP'], tc['P']))
+    P = np.array([p_map[s] for s in snps], float)
+    BP = df_bim['BP'].values[keep_idx].astype(float)
+
+    clumps = clump(snps, P, BP, R2)
+    out_clumped = _out_prefix + ".clumped"
+    write_clumped(clumps, snps, P, BP, df_bim, out_clumped)
+    return out_clumped
+
+
 ########## main wrapper ##########
-def __MAIN__(_fpath_ss, _d_fpath_LD:dict, _fpath_LD_SNP_bim, _fpath_LD_SNP_HLA, 
+def __MAIN__(_fpath_ss, _d_fpath_LD:dict, _fpath_LD_SNP_bim, _fpath_LD_SNP_HLA,
              _out_prefix_ss, _out_prefix_LD,
              _f_do_clump = True,
              _plink = "~/miniconda3/bin/plink"):
@@ -462,6 +503,11 @@ def __MAIN__(_fpath_ss, _d_fpath_LD:dict, _fpath_LD_SNP_bim, _fpath_LD_SNP_HLA,
 
         ### run the PLINK clumping
         def run_PLINK_clump(_fpath_ToClump, _fpath_LD_SNP_HLA, _out_prefix, _plink):
+
+            ### Summary-based EM clumper is the DEFAULT (genotype-free). Set SUM2HLA_USE_PLINK
+            ### to force the legacy PLINK genotype-based path. See `_run_PY_clump` above.
+            if not os.environ.get("SUM2HLA_USE_PLINK"):
+                return _run_PY_clump(_fpath_ToClump, _fpath_LD_SNP_HLA, _out_prefix)
 
             cmd = [
                 _plink,
