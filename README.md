@@ -121,7 +121,7 @@ conda deactivate
 
 ## (4) Output Files
 
-For each run, SUM2HLA generates **one `*.APP` file per candidate set** plus the result of the Stepwise Conditional Analysis (SWCA).
+For each run, SUM2HLA generates **one `*.APP` file per candidate set**, the summary-imputed z-scores, and the result of the Stepwise Conditional Analysis (SWCA).
 
 ### (4-1) The `*.APP` Files
 
@@ -190,7 +190,26 @@ This file contains the results of the Stepwise Conditional Analysis (SWCA) in JS
 	- The dictionary nested under this key lists the variants that are **clumped** with this independent variant.
 	- The innermost dictionary provides the correlation values ($r$ and $r^2$) between the clumped marker and the identified independent HLA locus.
 
-### (4-3) Other Output Files
+### (4-3) The `*.Z_imputed` File
+
+Before the SWCA, SUM2HLA estimates the marginal association z-score of each binary marker from the z-scores of the clumped SNPs in your GWAS summary statistics (summary imputation). This file contains the results, with one row for each binary marker in the `AA+HLA` candidate set, in the order of the reference panel. The example below shows the rows for the top three markers in the `*.AA+HLA.APP` example above.
+
+| SNP | Conditional_mean | Conditional_var | r2_pred | CHR | A1 | A2 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| HLA_DRB1_0401 | 24.532588262433304 | 0.09556551050492934 | 0.9044344894950707 | 6 | P | A |
+| AA_DRB1_120_32657518_S | -24.934971435804567 | 0.025208305793772867 | 0.9747916942062271 | 6 | P | A |
+| AA_DRB1_120_32657518_N | 24.848091426222183 | 0.017250779958621565 | 0.9827492200413784 | 6 | P | A |
+
+Column Descriptions:
+1. SNP: The marker label of the classical HLA allele or amino acid position.
+2. Conditional_mean: The summary-imputed z-score, i.e., the conditional expectation of the marker's z-score given the z-scores of the clumped SNPs.
+3. Conditional_var: The conditional variance of the imputed z-score (the corresponding diagonal entry of the conditional covariance matrix).
+4. r2_pred: The imputation accuracy, calculated as 1 − Conditional_var. Only binary markers with r2_pred ≥ 0.6 enter the SWCA; `r2pred0.6` in the SWCA file name refers to this threshold.
+5. CHR: The chromosome.
+6. A1: The effect allele, as defined in the reference panel (`.bim` file, 5th column).
+7. A2: The non-effect allele, as defined in the reference panel (`.bim` file, 6th column).
+
+### (4-4) Other Output Files
 
 For details on additional output files, please refer to the Wiki section.
 
