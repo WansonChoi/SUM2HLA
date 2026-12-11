@@ -43,31 +43,22 @@ cd SUM2HLA/
 
 ### (2-4) Create a Conda Environment
 
-Create a virtual environment named "SUM2HLA" and install the necessary dependencies using the command below:
+Create an environment named "SUM2HLA" using the repository's `CONDA.SUM2HLA.yml` file:
 
 ```bash
-conda create -y -n SUM2HLA -c conda-forge jax=0.4.14 "jaxlib=0.4.14=cpu*" git-lfs pandas scipy numpy threadpoolctl bioconda::plink bioconda::ucsc-liftover
+conda env create -f CONDA.SUM2HLA.yml
 ```
 
-#### For Users with NVIDIA GPUs
-If you are using a Linux or WSL with an NVIDIA GPU, you can install the GPU-enabled version of jaxlib to accelerate SUM2HLA. Use the following command instead to create the environment:
+This command installs everything required by SUM2HLA, including PLINK and `git-lfs`. The same environment file resolves to the same package versions on `linux-64`, `osx-64`, and `osx-arm64`.
 
-```bash
-conda create -y -n SUM2HLA -c conda-forge jax "jaxlib=*=cuda*" git-lfs pandas scipy numpy threadpoolctl bioconda::plink bioconda::ucsc-liftover
-```
-
-<!-- ```bash
-conda create -y -n SUM2HLA -c conda-forge jax=0.4.14 "jaxlib=0.4.14=cuda112py310*" git-lfs pandas scipy numpy threadpoolctl bioconda::plink bioconda::ucsc-liftover 
-``` -->
-
-> Note: The "jaxlib=\*=cuda*" pattern ensures that Conda selects a GPU-accelerated build compatible with your specific driver version, whether it is CUDA 11 or 12.
+> Note: SUM2HLA runs on CPUs and does not require a GPU. A GPU offers no practical benefit at this scale: the example below finishes in well under one minute on a laptop CPU.
 
 > Note: You only need to create the environment once. For future usage, you can skip this step and proceed directly to activation.
 
 
 ### (2-5) Activate and Fetch Example Data
 
-After creating the environment, you must activate it and retrieve the reference correlation matrix file (382MB). This step is crucial for running the example successfully.
+After creating the environment, activate it and download the two large reference matrices (approximately 820 MB in total). This step is crucial for running the example successfully.
 
 
 First, activate the SUM2HLA environment:
@@ -87,7 +78,9 @@ Why are these commands necessary?
 
 - `git lfs install --local`: We use the --local option to ensure the configuration is applied only to this repository using the version installed in our Conda environment, without modifying or conflicting with your global system settings.
 
-- `git lfs pull`: Even if git clone completed successfully, the large correlation matrix file (example/REF_1kG.EUR.hg19.SNP+HLA.NoNA.PSD.ld.gz) may have been downloaded as a small "pointer file" rather than the actual binary data. This command ensures the real file is downloaded.
+- `git lfs pull`: Even after a successful `git clone`, the two large matrices for the example reference panel may be present only as small pointer files. `git lfs pull` downloads the actual files:
+	- `example/REF_1kG.EUR.hg19.SNP+HLA.NoNA.PSD.ld.gz` (382 MB): the correlation matrix for fine-mapping.
+	- `example/REF_1kG.EUR.hg19.SNP+HLA.EM_haplotype_r2.npy` (434 MB): the EM/haplotype r² matrix for clumping.
 
 
 
@@ -116,7 +109,7 @@ All analyses in our paper were performed with the Type 1 Diabetes Genetics Conso
 
 We verified this panel only to the extent of confirming that the example run works correctly. We did not benchmark it as extensively as the T1DGC reference panel, and we therefore recommend against using it for actual analyses. To build a reference panel for your own analyses, follow the procedure in the Wiki: [Constructing the T1DGC Reference Correlation Matrix](https://github.com/WansonChoi/SUM2HLA/wiki/Constructing-the-T1DGC-Reference-Correlation-Matrix).
 
-Expected Runtime: Approximately 3 minutes on a GPU or 10 minutes on a CPU (based on our system specifications).
+Expected Runtime: Less than one minute on a CPU (approximately 35 seconds on an Apple M5 laptop; no GPU used).
 
 Once finished, you can deactivate the environment:
 
@@ -148,11 +141,11 @@ Each file contains one row per marker in the corresponding candidate set and 11 
 
 | rank | rank_p | SNP | A1 | A2 | APP | CredibleSet(99%) | LL+Lprior | LL+Lprior_diff | LL+Lprior_diff_acc | logAPP |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | 0.0 | HLA_DRB1_0401 | P | A | 0.9986325167877164 | True | 267.54632568359375 | 0.0 | 0.0 | -0.0013684190707294874 |
-| 2 | 0.0006357... | AA_DRB1_120_32657518_S | P | A | 0.0013124103068841014 | False | 260.91180419921875 | 6.634521484375 | 6.634521484375 | -6.6358899034457295 |
-| 3 | 0.0012714... | AA_DRB1_120_32657518_N | P | A | 1.990844656179909e-05 | False | 256.72332763671875 | 4.1884765625 | 10.822998046875 | -10.82436646594573 |
-| 4 | 0.0019071... | AA_DRB1_11_32660115_V | P | A | 1.990844656179909e-05 | False | 256.72332763671875 | 0.0 | 10.822998046875 | -10.82436646594573 |
-| 5 | 0.0025429... | AA_DRB1_96_32657590_Y | P | A | 2.6564321773915476e-06 | False | 254.70916748046875 | 2.01416015625 | 12.837158203125 | -12.83852662219573 |
+| 1 | 0.0 | HLA_DRB1_0401 | P | A | 0.9990284113199699 | True | 267.49583887811696 | 0.0 | 0.0 | -0.0009720609782561951 |
+| 2 | 0.0006729... | AA_DRB1_120_32657518_S | P | A | 0.0009124095052374865 | False | 260.4973892893272 | 6.998449588789754 | 6.998449588789754 | -6.99942164976801 |
+| 3 | 0.0013458... | AA_DRB1_120_32657518_N | P | A | 2.2863358732403616e-05 | False | 256.8108359548819 | 3.686553334445307 | 10.68500292323506 | -10.685974984213317 |
+| 4 | 0.0020188... | AA_DRB1_11_32660115_V | P | A | 2.286335873239322e-05 | False | 256.81083595488144 | 4.547473508864641e-13 | 10.685002923235515 | -10.685974984213772 |
+| 5 | 0.0026917... | AA_DRB1_33_32660049 | H | N | 2.6559443656686742e-06 | False | 254.65810066586485 | 2.15273528901659 | 12.837738212252106 | -12.838710273230362 |
 
 Column Descriptions:
 1. SNP: The marker label of the classical HLA allele or amino acid position.
@@ -180,14 +173,14 @@ This file contains the results of the Stepwise Conditional Analysis (SWCA) in JS
         "HLA_DRB1_0401"
     ],
     "ROUND_2": {
-        "AA_DRB1_11_32660115_SGP": {
+        "AA_DRB1_13_32660109_HF": {
             "AA_DRB1_96_32657590_HQ": {
-                "r": 0.946231,
-                "r2": 0.895353
+                "r": -0.948524,
+                "r2": 0.899698
             },
             "AA_DRB1_96_32657590_YE": {
-                "r": -0.948716,
-                "r2": 0.900063
+                "r": 0.950814,
+                "r2": 0.904046
             },
 ```
 
@@ -207,6 +200,17 @@ For details on additional output files, please refer to the Wiki section.
 
 Detailed instructions are available in the Wiki section (https://github.com/WansonChoi/SUM2HLA/wiki/Constructing-the-T1DGC-Reference-Correlation-Matrix).
 
+Provide a prefix to `--ref`, not a single file. SUM2HLA uses the prefix to locate four files. All four files are required, and both matrices must use double precision:
+
+| File | Used for |
+| :--- | :--- |
+| `<prefix>.bim` | marker names, positions, and alleles in the reference panel |
+| `<prefix>.FRQ.frq` | allele frequencies |
+| `<prefix>.NoNA.PSD.ld` (or `.ld.gz`) | correlation matrix for fine-mapping |
+| `<prefix>.EM_haplotype_r2.npy` | EM/haplotype r² matrix for clumping |
+
+Genotype files (`.bed` and `.fam`) are needed only to build the two matrices. SUM2HLA does not read genotypes during execution. Once the matrices are available alongside the marker and frequency files, you can run SUM2HLA even where genotypes cannot be shared.
+
 
 
 ## (6) Summary Statistics from the Paper
@@ -218,16 +222,30 @@ We provide the output summary statistics corresponding to the main analyses pres
 
 | Directory | Dataset / Analysis | Description | Related Figures/Tables |
 | :--- | :--- | :--- | :--- |
-| **`MVP`** | Million Veteran Program | HLA fine-mapping results for 131 traits. | Figure 1, Table 2 |
-| **`Consortium`** | Consortium-scale Summaries | HLA fine-mapping results for 9 autoimmune diseases. | Table 2 |
-| **`WTCCC`** | Wellcome Trust Case Control Consortium | HLA fine-mapping results and genotype-based gold-standard summary statistics for RA and T1D. | Figure 3 |
-| **`UKB_FG`** | UK Biobank & FinnGen | HLA fine-mapping results for 33 traits used in community detection (Figure 4), which include the 12 traits used for genotype-based validation (Table 1). | Table 1, Figure 4 |
+| **`MVP`** | Million Veteran Program | HLA fine-mapping results for 131 disease traits. | Figure 2, Table 2 |
+| **`Consortium`** | Consortium-scale Summaries | HLA fine-mapping results for 10 autoimmune diseases. | Table 2 |
+| **`WTCCC`** | Wellcome Trust Case Control Consortium | HLA fine-mapping results for RA and T1D, plus genotype-based gold-standard summary statistics for the same two diseases. | Figure 5 |
+| **`UKB_FG`** | UK Biobank & FinnGen | HLA fine-mapping results for 33 disease traits, including 24 used for genotype-based validation. | Figures 3 and 4, Table 1 |
+| **`8_1AH`** | UK Biobank & FinnGen, consortium-scale summaries | HLA fine-mapping results with a binary marker for the 8.1 ancestral haplotype (8.1 AH), for 33 disease traits from UK Biobank & FinnGen, plus Systemic lupus erythematosus, Sjögren's syndrome, and Celiac disease from consortium-scale summaries. | Figure 6, Supplementary Table 7 |
 
 ### File Naming Convention
 
-Files in these directories follow the naming patterns below:
+For each trait in `MVP/`, `Consortium/`, `WTCCC/`, and `UKB_FG/`, we provide one file per candidate set and one file containing summary-imputed z-scores:
+
 - `{Dataset}.{Trait}.AA+HLA.APP`
+- `{Dataset}.{Trait}.HLA.APP`
+- `{Dataset}.{Trait}.AA.APP`
 - `{Dataset}.{Trait}.Z_imputed`
+
+File names in `MVP/` and `Consortium/` include a study accession after the trait name (for example, `MVP.Vitiligo.GCST90476174.AA+HLA.APP`). In `WTCCC/`, we include `SUM2HLA` in result file names to distinguish the results from the genotype-based gold-standard files in the same directory (for example, `WTCCC.RA.N4798.GT.*`).
+
+All three candidate sets are drawn from the 1,474 binary markers in the T1DGC reference panel. `AA+HLA` includes all 1,474 binary markers. `HLA` includes 298 binary markers for 2-field classical HLA alleles. `AA` includes 1,176 binary markers for amino acid positions. The genotype-based files in `WTCCC/` cover the same 1,474 markers. We retained rows even when the gold-standard pipeline could not produce statistics for a marker.
+
+### `8_1AH/`
+
+These files contain results from the 8.1 AH-aware version of SUM2HLA. For this analysis, we added one binary marker for the 8.1 AH, `HLAh_C_0701+B_0801+DRB1_0301+DQB1_0201`, to the T1DGC reference panel. The marker indicates that _HLA-C\*07:01_, _HLA-B\*08:01_, _HLA-DRB1\*03:01_, and _HLA-DQB1\*02:01_ occur together on the same chromosome. We then ran SUM2HLA with `--include-HLAh` and `--skip-SWCA`. See the [Wiki](https://github.com/WansonChoi/SUM2HLA/wiki/Adding-a-Binary-Marker-for-a-Predefined-HLA-Haplotype) for instructions on adding the marker to a reference panel.
+
+Each trait has one file: `{Dataset}.{Trait}.HLA+HLAh.APP`. The candidate set contains 299 binary markers: one 8.1 AH binary marker and 298 binary markers for 2-field classical HLA alleles. Trait names match those in `UKB_FG/` and `Consortium/`.
 
 
 ## (7) Citation
