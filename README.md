@@ -186,7 +186,7 @@ This file contains the results of the Stepwise Conditional Analysis (SWCA) in JS
 
 - ROUND_1: Represents the top candidate identified with the highest APP.
 - ROUND_2 (and subsequent rounds): Represents the results of SWCA.
-	- The key (e.g., "AA_DRB1_11_32660115_SGP") represents the **independent HLA locus** identified in that round.
+	- The key (e.g., "AA_DRB1_13_32660109_HF") represents the **independent HLA locus** identified in that round.
 	- The dictionary nested under this key lists the variants that are **clumped** with this independent variant.
 	- The innermost dictionary provides the correlation values ($r$ and $r^2$) between the clumped marker and the identified independent HLA locus.
 
