@@ -2,7 +2,8 @@
 """From HLAhaplotypes.*.{1,2}-field.tsv produce, per file:
 
   *.complete.tsv : haplotype rows (hap1/hap2 treated independently) with NO "NA"
-                   in any of the 8 genes, plus an aggregated `haplotype` string.
+                   in any gene column of the input (the genes the panel has; 8 for
+                   T1DGC), plus an aggregated `haplotype` string.
   *.complete.frq : unique haplotype strings with count and frequency, count-desc.
 
 Haplotype string format: "A*02:01-B*07:02-C*07:02-...-DRB1*15:01"
@@ -22,8 +23,6 @@ import os
 import sys
 from collections import Counter
 
-GENES = ["A", "B", "C", "DPA1", "DPB1", "DQA1", "DQB1", "DRB1"]
-
 
 def process(path):
     base = path[:-len(".tsv")]
@@ -32,6 +31,9 @@ def process(path):
 
     with open(path) as fh:
         header = fh.readline().rstrip("\n").split("\t")
+        GENES = [h[len("HLA_"):] for h in header if h.startswith("HLA_")]
+        if not GENES:
+            sys.exit("ERROR: no HLA_<gene> columns in %s" % path)
         gene_idx = [header.index("HLA_" + g) for g in GENES]
         i_iid, i_hap = header.index("IID"), header.index("hap_index")
 
@@ -46,6 +48,10 @@ def process(path):
                 continue
             hap = "-".join("%s*%s" % (g, a) for g, a in zip(GENES, alleles))
             complete.append((f[i_iid], f[i_hap], alleles, hap))
+
+    if not complete:
+        sys.exit("ERROR: %s has no chromosome without NA in %s"
+                 % (path, ", ".join(GENES)))
 
     with open(out_tsv, "w") as out:
         out.write("IID\thap_index\t" + "\t".join("HLA_" + g for g in GENES)

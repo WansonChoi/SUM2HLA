@@ -11,6 +11,12 @@ For each (individual, haplotype, gene) we read which HLA marker is "P":
   - 0   "P"        -> "NA"  (allele dropped by MAF filtering during panel build)
   - >=2 "P"        -> phasing glitch; the whole individual is excluded
 
+Genes: only the eight classical genes below are read, and only those that have
+at least one marker of the requested field in the file. A panel that lacks some
+of them (e.g., the 1000 Genomes panel distributed with CookHLA has only A, B, C,
+DQB1, and DRB1) gets one column per gene it has. Other HLA genes in the file
+(e.g., DRB3/4/5, which are absent from many haplotypes) are ignored.
+
 --keep FILE : whitespace-delimited; column 2 (IID), or column 1 if only one column.
               Only these individuals are written. Outputs:
                 PREFIX.<field>.tsv
@@ -19,7 +25,7 @@ For each (individual, haplotype, gene) we read which HLA marker is "P":
 import argparse
 import sys
 
-GENES = ["A", "B", "C", "DPA1", "DPB1", "DQA1", "DQB1", "DRB1"]
+CLASSICAL_GENES = ["A", "B", "C", "DPA1", "DPB1", "DQA1", "DQB1", "DRB1"]
 
 # field -> (numeric code length, function turning the code into an allele string)
 FIELD_SPEC = {
@@ -53,7 +59,8 @@ def main():
     keep = read_keep(args.keep) if args.keep else None
 
     id_tokens = None
-    markers = {g: [] for g in GENES}   # gene -> list of (allele_str, data_array)
+    markers = {g: [] for g in CLASSICAL_GENES}   # gene -> list of (allele_str, data_array)
+    other_genes = set()                          # HLA genes in the file that we do not read
 
     with open(args.bgl) as fh:
         for line in fh:
@@ -70,15 +77,23 @@ def main():
             if not name.startswith("HLA_"):
                 continue
             parts = name.split("_")        # HLA, GENE, CODE
-            gene, code = parts[1], parts[2]
-            if gene not in markers:
+            if len(parts) != 3:
                 continue
+            gene, code = parts[1], parts[2]
             if len(code) != code_len:      # keep only markers of the requested field
+                continue
+            if gene not in markers:
+                other_genes.add(gene)
                 continue
             markers[gene].append((code_to_allele(code), tok[2:]))
 
     if id_tokens is None:
         sys.exit("ERROR: no 'I id' row found")
+
+    genes = [g for g in CLASSICAL_GENES if markers[g]]
+    if not genes:
+        sys.exit("ERROR: no %s classical HLA allele markers (e.g. HLA_A_%s) found"
+                 % (args.field, "0201" if code_len == 4 else "02"))
 
     n_data = len(id_tokens)
     if n_data % 2 != 0:
@@ -106,7 +121,7 @@ def main():
         indiv_bad = False
         for hap_index, col in ((1, c1), (2, c2)):
             alleles = []
-            for g in GENES:
+            for g in genes:
                 present = [al for al, arr in markers[g] if arr[col] == "P"]
                 if len(present) == 1:
                     alleles.append(present[0])
@@ -125,7 +140,7 @@ def main():
             out_rows.extend(indiv_rows)
 
     with open(out_tsv, "w") as out:
-        out.write("IID\thap_index\t" + "\t".join("HLA_" + g for g in GENES) + "\n")
+        out.write("IID\thap_index\t" + "\t".join("HLA_" + g for g in genes) + "\n")
         for iid, hap_index, alleles in out_rows:
             out.write("%s\t%d\t%s\n" % (iid, hap_index, "\t".join(alleles)))
 
@@ -134,6 +149,13 @@ def main():
         for iid, hap_index, g, n, als in excl_events:
             out.write("%s\t%d\t%s\t%d\t%s\n" % (iid, hap_index, g, n, als))
 
+    print("[%s] genes: %s" % (args.field, " ".join(genes)))
+    missing_genes = [g for g in CLASSICAL_GENES if g not in genes]
+    if missing_genes:
+        print("       not in this panel: %s" % " ".join(missing_genes))
+    if other_genes:
+        print("       ignored (not one of the 8 classical genes): %s"
+              % " ".join(sorted(other_genes)))
     print("[%s] kept %d individuals (%d data rows), excluded %d"
           % (args.field, n_kept_indiv, len(out_rows), len(excluded_iids)))
     if keep is not None:
