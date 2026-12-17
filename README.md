@@ -190,6 +190,8 @@ This file contains the results of the Stepwise Conditional Analysis (SWCA) in JS
 	- The dictionary nested under this key lists the variants that are **clumped** with this independent variant.
 	- The innermost dictionary provides the correlation values ($r$ and $r^2$) between the clumped marker and the identified independent HLA locus.
 
+> Note: In ROUND_2 of this example, `AA_DRB1_13_32660109_HF` and `AA_DRB1_11_32660115_SGP` are joint top candidates: they are perfectly correlated ($r = -1$) in the 1kG EUR reference panel and have the same conditional p-value. Which of the two is reported can differ between computing environments.
+
 ### (4-3) The `*.Z_imputed` File
 
 Before the SWCA, SUM2HLA estimates the marginal association z-score of each binary marker from the z-scores of the clumped SNPs in your GWAS summary statistics (summary imputation). This file contains the results, with one row for each binary marker in the `AA+HLA` candidate set, in the order of the reference panel. The example below shows the rows for the top three markers in the `*.AA+HLA.APP` example above.
@@ -270,3 +272,7 @@ Each trait has one file: `{Dataset}.{Trait}.HLA+HLAh.APP`. The candidate set con
 ## (7) Citation
 
 Under review.
+
+## (8) License
+
+The SUM2HLA source code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). It is free for noncommercial use, including academic research. For commercial use, please contact the corresponding author.
