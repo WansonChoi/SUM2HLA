@@ -93,7 +93,7 @@ def wrapper_make_SUM2HLA_LDmatrix(_fpath_ld_raw, _fpath_bim_SNP_HLA, _out):
     print("Loading raw LD matrix for SUM2HLA.")
     df_LD_raw = pd.read_csv(_fpath_ld_raw, sep='\t', header=None)
 
-    print("Loading bim file of the T1DGC reference panel.")
+    print("Loading bim file of the reference panel.")
     df_bim = pd.read_csv(_fpath_bim_SNP_HLA, sep='\t', header=None, names=['CHR', 'SNP', 'GD', 'BP', 'A1', 'A2'])
 
 
